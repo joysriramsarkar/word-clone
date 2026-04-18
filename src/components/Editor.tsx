@@ -19,9 +19,12 @@ import TaskList from '@tiptap/extension-task-list';
 import CharacterCount from '@tiptap/extension-character-count';
 import { FontSize } from '../extensions/FontSize';
 import { PageBreak } from '../extensions/PageBreak';
+import { CustomDocument } from '../extensions/CustomDocument';
+import { PageNode } from '../extensions/PageNode';
+import { paginateView } from '../extensions/PaginationPlugin';
 import { useEditorStore } from '../store/useEditorStore';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 interface EditorProps {
   setEditorInstance: (editor: TipTapEditor | null) => void;
@@ -30,9 +33,15 @@ interface EditorProps {
 }
 
 export function Editor({ setEditorInstance, content, setContent }: EditorProps) {
+  const { margins, orientation, pageSize, setLayout } = useEditorStore();
+
+  const pageHeightRef = useRef(1123);
+
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      CustomDocument,
+      PageNode,
+      StarterKit.configure({ document: false }),
       Underline,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       TextStyle,
@@ -53,13 +62,16 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
       CharacterCount,
       PageBreak,
     ],
-    content: content,
+    content: content || '<div data-type="page"><p></p></div>',
     onUpdate: ({ editor }) => {
       setContent(editor.getHTML());
     },
+    onSelectionUpdate: ({ editor }) => {
+      const font = editor.getAttributes('textStyle').fontFamily ?? '';
+      const size = (editor.getAttributes('textStyle').fontSize ?? '12px').replace('px', '');
+      setLayout({ currentFont: font, currentFontSize: size });
+    },
   });
-
-  const { margins, orientation, pageSize, setLayout } = useEditorStore();
 
   useEffect(() => {
     if (!editor) return;
@@ -74,56 +86,68 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
     if (margins === 'moderate') { top = 96; bottom = 96; left = 72; right = 72; }
     if (margins === 'wide') { top = 96; bottom = 96; left = 192; right = 192; }
 
-    const gap = 32;
-    const patternHeight = h + gap;
+    const contentHeight = h - top - bottom;
+    pageHeightRef.current = contentHeight;
 
-    const styleStr = `
-      width: ${w}px;
-      min-height: ${patternHeight}px;
-      padding: ${top + gap}px ${right}px ${bottom}px ${left}px;
-      background-image: 
-        linear-gradient(to bottom, transparent 0, transparent ${gap}px, white ${gap}px, white ${patternHeight}px),
-        linear-gradient(to bottom, transparent 0, transparent ${gap - 1}px, #d1d5db ${gap - 1}px, #d1d5db ${gap}px, transparent ${gap}px, transparent ${patternHeight}px);
-      background-size: 100% ${patternHeight}px;
-      background-color: #e5e7eb;
-      margin: 0 auto;
-      border: none;
-      box-shadow: none;
-      filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.15));
+    // Inject CSS for .a4-page so each page node looks like a real page
+    const styleId = 'a4-page-style';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `
+      .ProseMirror {
+        width: ${w}px;
+        background: #e5e7eb;
+        margin: 0 auto;
+        padding: 32px 0;
+      }
+      .a4-page {
+        width: ${w}px;
+        min-height: ${h}px;
+        padding: ${top}px ${right}px ${bottom}px ${left}px;
+        background: white;
+        box-sizing: border-box;
+        margin-bottom: 32px;
+        filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.15));
+        border-top: 1px solid #d1d5db;
+      }
     `;
 
     editor.setOptions({
       editorProps: {
-        attributes: {
-          class: 'focus:outline-none text-black text-sm',
-          style: styleStr,
-        },
+        attributes: { class: 'focus:outline-none text-black text-sm' },
       },
     });
 
     const updatePages = () => {
-      const dom = editor.view.dom;
-      const scrollHeight = dom.scrollHeight;
-      const total = Math.max(1, Math.ceil(scrollHeight / patternHeight));
-      
+      const pageNodes = editor.view.dom.querySelectorAll('.a4-page');
+      const total = Math.max(1, pageNodes.length);
+
       try {
-         const pos = editor.state.selection.head;
-         const coords = editor.view.coordsAtPos(pos);
-         const editorRect = dom.getBoundingClientRect();
-         const relativeY = coords.top - editorRect.top + dom.scrollTop;
-         const current = Math.max(1, Math.ceil((relativeY + 1) / patternHeight));
-         
-         setLayout({ totalPages: total, currentPage: current });
-      } catch(e) {
-         setLayout({ totalPages: total });
+        const pos = editor.state.selection.head;
+        const coords = editor.view.coordsAtPos(pos);
+        let current = 1;
+        pageNodes.forEach((el, idx) => {
+          const rect = el.getBoundingClientRect();
+          if (coords.top >= rect.top) current = idx + 1;
+        });
+        setLayout({ totalPages: total, currentPage: current });
+      } catch {
+        setLayout({ totalPages: total });
       }
+
+      // Run pagination after DOM settles
+      requestAnimationFrame(() => {
+        paginateView(editor.view, pageHeightRef.current);
+      });
     };
 
     editor.on('transaction', updatePages);
     const observer = new ResizeObserver(updatePages);
     observer.observe(editor.view.dom);
-
-    // Initial check
     setTimeout(updatePages, 100);
 
     return () => {

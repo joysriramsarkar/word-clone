@@ -18,7 +18,24 @@ interface RibbonProps {
 
 export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps) {
   const [activeTab, setActiveTab] = useState('Home');
-  const { margins, orientation, pageSize, setLayout } = useEditorStore();
+  const { margins, orientation, pageSize, currentFont, currentFontSize, setLayout } = useEditorStore();
+
+  const loadAndSetFont = (fontFamily: string) => {
+    // Lazy-load non-Bengali fonts from Google Fonts on demand
+    const bengaliFonts = ['Noto Sans Bengali', 'Hind Siliguri', 'Mina', 'Baloo Da 2'];
+    const systemFonts = ['Arial', 'Times New Roman', 'Courier New'];
+    if (!bengaliFonts.includes(fontFamily) && !systemFonts.includes(fontFamily)) {
+      const id = `gfont-${fontFamily.replace(/\s+/g, '-')}`;
+      if (!document.getElementById(id)) {
+        const link = document.createElement('link');
+        link.id = id;
+        link.rel = 'stylesheet';
+        link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(fontFamily)}:wght@400;700&display=swap`;
+        document.head.appendChild(link);
+      }
+    }
+    editor!.chain().focus().setFontFamily(fontFamily).run();
+  };
 
   if (!editor) {
     return <div className="h-36 bg-[#f3f4f6] border-b border-gray-300"></div>;
@@ -79,10 +96,21 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
                   className="flex flex-col items-center justify-center p-1 px-2 hover:bg-gray-100 cursor-pointer rounded border border-transparent hover:border-gray-200"
                   onClick={async () => {
                     try {
+                      const items = await navigator.clipboard.read();
+                      for (const item of items) {
+                        if (item.types.includes('text/html')) {
+                          const blob = await item.getType('text/html');
+                          const html = await blob.text();
+                          editor.commands.insertContent(html);
+                          return;
+                        }
+                      }
+                      // fallback to plain text
                       const text = await navigator.clipboard.readText();
                       editor.commands.insertContent(text);
-                    } catch (err) {
-                      console.error('Failed to read clipboard contents: ', err);
+                    } catch {
+                      const text = await navigator.clipboard.readText().catch(() => '');
+                      if (text) editor.commands.insertContent(text);
                     }
                   }}
                 >
@@ -92,18 +120,49 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
                 <div className="flex flex-col justify-center space-y-1">
                   <button 
                     className="flex items-center space-x-1 px-1 hover:bg-gray-100 rounded text-gray-600"
-                    onClick={() => {
-                      editor.chain().focus().run();
-                      document.execCommand('cut');
+                    onClick={async () => {
+                      const selection = window.getSelection();
+                      if (!selection || selection.isCollapsed) return;
+                      const range = selection.getRangeAt(0);
+                      const div = document.createElement('div');
+                      div.appendChild(range.cloneContents());
+                      const html = div.innerHTML;
+                      const text = div.innerText;
+                      try {
+                        await navigator.clipboard.write([
+                          new ClipboardItem({
+                            'text/html': new Blob([html], { type: 'text/html' }),
+                            'text/plain': new Blob([text], { type: 'text/plain' }),
+                          })
+                        ]);
+                        editor.chain().focus().deleteSelection().run();
+                      } catch {
+                        document.execCommand('cut');
+                      }
                     }}
                   >
                     <Scissors size={14} /> <span className="text-[10px]">Cut</span>
                   </button>
                   <button 
                     className="flex items-center space-x-1 px-1 hover:bg-gray-100 rounded text-gray-600"
-                    onClick={() => {
-                      editor.chain().focus().run();
-                      document.execCommand('copy');
+                    onClick={async () => {
+                      const selection = window.getSelection();
+                      if (!selection || selection.isCollapsed) return;
+                      const range = selection.getRangeAt(0);
+                      const div = document.createElement('div');
+                      div.appendChild(range.cloneContents());
+                      const html = div.innerHTML;
+                      const text = div.innerText;
+                      try {
+                        await navigator.clipboard.write([
+                          new ClipboardItem({
+                            'text/html': new Blob([html], { type: 'text/html' }),
+                            'text/plain': new Blob([text], { type: 'text/plain' }),
+                          })
+                        ]);
+                      } catch {
+                        document.execCommand('copy');
+                      }
                     }}
                   >
                     <Copy size={14} /> <span className="text-[10px]">Copy</span>
@@ -119,7 +178,8 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
                 <div className="flex items-center space-x-1">
                   <select 
                     className="border border-gray-300 rounded-sm px-2 py-0.5 text-xs bg-white w-32 focus:outline-[#2b579a] focus:border-[#2b579a]"
-                    onChange={(e) => editor.chain().focus().setFontFamily(e.target.value).run()}
+                    value={currentFont}
+                    onChange={(e) => loadAndSetFont(e.target.value)}
                   >
                      {[
                       // --- বাংলা ফন্ট ---
@@ -158,6 +218,7 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
                   </select>
                   <select 
                     className="border border-gray-300 rounded-sm px-2 py-0.5 text-xs bg-white w-12 focus:outline-[#2b579a] focus:border-[#2b579a]"
+                    value={currentFontSize}
                     onChange={(e) => editor.chain().focus().setFontSize(e.target.value + 'px').run()}
                   >
                     {[8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72].map(size => (

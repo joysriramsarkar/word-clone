@@ -10,7 +10,9 @@ interface EditorState {
   pageSize: PageSizeType;
   totalPages: number;
   currentPage: number;
-  setLayout: (layout: Partial<EditorState>) => void;
+  currentFont: string;
+  currentFontSize: string;
+  setLayout: (layout: Partial<Omit<EditorState, 'setLayout'>>) => void;
 }
 
 export const useEditorStore = create<EditorState>((set) => ({
@@ -19,5 +21,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   pageSize: 'A4',
   totalPages: 1,
   currentPage: 1,
+  currentFont: '',
+  currentFontSize: '12',
   setLayout: (layout) => set((state) => ({ ...state, ...layout })),
 }));
