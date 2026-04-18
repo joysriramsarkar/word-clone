@@ -5,7 +5,7 @@ import {
   Bold, Italic, Underline, Strikethrough, AlignLeft, AlignCenter, AlignRight, AlignJustify, 
   Save, FolderOpen, Scissors, Copy, Clipboard, Highlighter, Subscript, Superscript,
   List, ListOrdered, IndentDecrease, IndentIncrease, Type, Image, Table as TableIcon,
-  Link as LinkIcon, FileText, FilePlus, SaveAll
+  Link as LinkIcon, FileText, FilePlus, SaveAll, PaintBucket
 } from 'lucide-react';
 
 interface RibbonProps {
@@ -18,9 +18,10 @@ interface RibbonProps {
 
 export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps) {
   const [activeTab, setActiveTab] = useState('Home');
-  const { margins, orientation, pageSize, currentFont, currentFontSize, setLayout } = useEditorStore();
+  const { margins, orientation, pageSize, pageColor, currentFont, currentFontSize, setLayout } = useEditorStore();
 
   const loadAndSetFont = (fontFamily: string) => {
+    if (!editor) return;
     // Lazy-load non-Bengali fonts from Google Fonts on demand
     const bengaliFonts = ['Noto Sans Bengali', 'Hind Siliguri', 'Mina', 'Baloo Da 2'];
     const systemFonts = ['Arial', 'Times New Roman', 'Courier New'];
@@ -34,7 +35,7 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
         document.head.appendChild(link);
       }
     }
-    editor!.chain().focus().setFontFamily(fontFamily).run();
+    editor.chain().focus().setFontFamily(fontFamily).run();
   };
 
   if (!editor) {
@@ -67,7 +68,7 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
       {/* Toolbar Area */}
       <div className="bg-white px-2 py-2 flex items-start h-24 shadow-[0_1px_3px_rgba(0,0,0,0.1)] overflow-x-auto custom-scrollbar">
         {activeTab === 'File' && (
-           <div className="flex space-x-4 px-4 h-full items-center">
+           <div className="flex space-x-4 px-4 h-full items-center w-max">
               <button onClick={onNew} className="flex flex-col items-center justify-center p-2 hover:bg-gray-100 rounded min-w-[64px] border border-transparent hover:border-gray-200 transition-all">
                 <FilePlus size={32} className="mb-1 text-[#2b579a]" strokeWidth={1.5} />
                 <span className="text-xs text-gray-600 mt-1">New</span>
@@ -88,7 +89,7 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
         )}
 
         {activeTab === 'Home' && (
-          <div className="flex space-x-2 h-full">
+          <div className="flex space-x-2 h-full w-max">
             {/* Clipboard section */}
             <div className="flex border-r border-gray-200 pr-2 h-full relative">
               <div className="flex items-center space-x-1 mt-1">
@@ -303,7 +304,7 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
         )}
 
         {activeTab === 'Insert' && (
-           <div className="flex space-x-4 px-2 h-full items-center">
+           <div className="flex space-x-4 px-2 h-full items-center w-max">
               <div className="flex border-r border-gray-200 pr-4 h-full pt-1 relative">
                  <button onClick={() => editor.chain().focus().setPageBreak().run()} className="flex flex-col items-center p-1 hover:bg-gray-100 rounded border border-transparent hover:border-gray-200 transition-all min-w-[50px]">
                     <FileText size={24} className="mb-1 text-[#2b579a]" strokeWidth={1.5} />
@@ -360,7 +361,7 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
         )}
 
         {activeTab === 'Layout' && (
-           <div className="flex space-x-4 px-2 h-full items-center">
+           <div className="flex space-x-4 px-2 h-full items-center w-max">
               <div className="flex border-r border-gray-200 pr-4 h-full pt-1 relative space-x-2">
                  
                  <div className="flex flex-col items-center">
@@ -407,8 +408,36 @@ export function Ribbon({ editor, onSave, onSaveAs, onOpen, onNew }: RibbonProps)
            </div>
         )}
 
+        {activeTab === 'Design' && (
+           <div className="flex space-x-4 px-2 h-full items-center w-max">
+              <div className="flex border-r border-gray-200 pr-4 h-full pt-1 relative space-x-2">
+                 
+                 <div className="flex flex-col items-center">
+                   <div className="text-[10px] text-gray-600 mb-1 flex items-center"><PaintBucket size={12} className="mr-1 text-[#2b579a]" /> Page Color</div>
+                   <div className="flex items-center space-x-2">
+                     <input 
+                       type="color" 
+                       value={pageColor} 
+                       onChange={(e) => setLayout({ pageColor: e.target.value })}
+                       className="w-8 h-6 p-0 border-0 cursor-pointer"
+                       title="Choose Page Color"
+                     />
+                     <button 
+                       onClick={() => setLayout({ pageColor: '#ffffff' })}
+                       className="text-xs border border-gray-300 rounded px-2 py-1 hover:bg-gray-100"
+                     >
+                       No Color
+                     </button>
+                   </div>
+                 </div>
+
+                 <div className="text-center text-[10px] text-gray-400 font-medium absolute bottom-0.5 w-full left-0">Page Background</div>
+              </div>
+           </div>
+        )}
+
         {/* Other tabs placeholder */}
-        {['Design', 'References', 'Review', 'View'].includes(activeTab) && (
+        {['References', 'Review', 'View'].includes(activeTab) && (
           <div className="flex h-full items-center justify-center w-full text-gray-400 text-sm">
             {activeTab} options will be available soon.
           </div>

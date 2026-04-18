@@ -8,6 +8,7 @@ interface EditorState {
   margins: MarginType;
   orientation: OrientationType;
   pageSize: PageSizeType;
+  pageColor: string;
   totalPages: number;
   currentPage: number;
   currentFont: string;
@@ -19,6 +20,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   margins: 'normal',
   orientation: 'portrait',
   pageSize: 'A4',
+  pageColor: '#ffffff',
   totalPages: 1,
   currentPage: 1,
   currentFont: '',

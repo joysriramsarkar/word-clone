@@ -17,7 +17,13 @@ export function paginateView(view: any, pageHeightPx: number) {
   for (let i = positions.length - 1; i >= 0; i--) {
     const { pos, node } = positions[i];
     const dom = view.nodeDOM(pos) as HTMLElement | null;
-    if (!dom || dom.scrollHeight <= pageHeightPx) continue;
+    if (!dom) continue;
+    // scrollHeight includes padding; subtract it to get content-only height
+    const style = getComputedStyle(dom);
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+    const contentScrollHeight = dom.scrollHeight - paddingTop - paddingBottom;
+    if (contentScrollHeight <= pageHeightPx) continue;
 
     const children: any[] = [];
     node.forEach((child: any) => children.push(child));

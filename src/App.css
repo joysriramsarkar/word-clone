@@ -131,17 +131,6 @@ body {
   pointer-events: none;
 }
 
-/* Image Styles */
-.ProseMirror img {
-  max-width: 100%;
-  height: auto;
-  display: inline-block;
-}
-
-.ProseMirror img.ProseMirror-selectednode {
-  outline: 3px solid #68CEF8;
-}
-
 /* Task List Styles */
 .ProseMirror ul[data-type="taskList"] {
   list-style: none;
@@ -178,7 +167,7 @@ body {
 hr.page-break {
   border: none;
   border-bottom: 2px dashed #d1d5db;
-  margin: 48px -96px; /* pull out to the edges of the A4 page */
+  margin: 48px -96px;
   position: relative;
   page-break-after: always;
   break-after: page;
@@ -197,3 +186,23 @@ hr.page-break::after {
   user-select: none;
 }
 
+/* Custom Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(156, 163, 175, 0.5);
+  border-radius: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(107, 114, 128, 0.8);
+}
+
+/* Resizable image wrapper */
+.resizable-image-wrapper {
+  line-height: 0;
+}

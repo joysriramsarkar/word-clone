@@ -8,7 +8,7 @@ import { Color } from '@tiptap/extension-color';
 import Superscript from '@tiptap/extension-superscript';
 import Subscript from '@tiptap/extension-subscript';
 import Highlight from '@tiptap/extension-highlight';
-import Image from '@tiptap/extension-image';
+import { ResizableImage } from '../extensions/ResizableImage';
 import Link from '@tiptap/extension-link';
 import { Table } from '@tiptap/extension-table';
 import TableRow from '@tiptap/extension-table-row';
@@ -28,12 +28,10 @@ import { useEffect, useRef } from 'react';
 
 interface EditorProps {
   setEditorInstance: (editor: TipTapEditor | null) => void;
-  content: string;
-  setContent: (content: string) => void;
 }
 
-export function Editor({ setEditorInstance, content, setContent }: EditorProps) {
-  const { margins, orientation, pageSize, setLayout } = useEditorStore();
+export function Editor({ setEditorInstance }: EditorProps) {
+  const { margins, orientation, pageSize, pageColor, setLayout } = useEditorStore();
 
   const pageHeightRef = useRef(1123);
 
@@ -51,7 +49,7 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
       Superscript,
       Subscript,
       Highlight.configure({ multicolor: true }),
-      Image,
+      ResizableImage,
       Link.configure({ openOnClick: false }),
       Table.configure({ resizable: true }),
       TableRow,
@@ -62,9 +60,10 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
       CharacterCount,
       PageBreak,
     ],
-    content: content || '<div data-type="page"><p></p></div>',
+    content: '<div data-type="page"><h1>Welcome to Shobdo</h1><p>Start typing your document here...</p></div>',
     onUpdate: ({ editor }) => {
-      setContent(editor.getHTML());
+      // No-op: App reads editor.getHTML() directly when saving
+      void editor;
     },
     onSelectionUpdate: ({ editor }) => {
       const font = editor.getAttributes('textStyle').fontFamily ?? '';
@@ -100,7 +99,7 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
     styleEl.textContent = `
       .ProseMirror {
         width: ${w}px;
-        background: #e5e7eb;
+        background: transparent;
         margin: 0 auto;
         padding: 32px 0;
       }
@@ -108,7 +107,7 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
         width: ${w}px;
         min-height: ${h}px;
         padding: ${top}px ${right}px ${bottom}px ${left}px;
-        background: white;
+        background: ${pageColor};
         box-sizing: border-box;
         margin-bottom: 32px;
         filter: drop-shadow(0px 4px 6px rgba(0,0,0,0.15));
@@ -154,21 +153,18 @@ export function Editor({ setEditorInstance, content, setContent }: EditorProps) 
       editor.off('transaction', updatePages);
       observer.disconnect();
     };
-  }, [editor, margins, orientation, pageSize, setLayout]);
+  }, [editor, margins, orientation, pageSize, pageColor, setLayout]);
 
   useEffect(() => {
     setEditorInstance(editor);
   }, [editor, setEditorInstance]);
 
-  useEffect(() => {
-    if (editor && editor.getHTML() !== content) {
-      editor.commands.setContent(content);
-    }
-  }, [content, editor]);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#e5e7eb] flex justify-center pb-20 custom-scrollbar relative z-0">
-      <EditorContent editor={editor} />
+    <div className="flex-1 overflow-auto bg-[#e5e7eb] custom-scrollbar relative z-0">
+      <div style={{ minWidth: '100%', width: 'max-content', display: 'flex', justifyContent: 'center' }} className="pb-20">
+        <EditorContent editor={editor} />
+      </div>
     </div>
   );
 }
